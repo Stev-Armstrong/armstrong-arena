@@ -1,0 +1,36 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark;font:16px system-ui,sans-serif;color:#f9f5ff;background:#100c17}
+body{margin:0;background:radial-gradient(ellipse at 48% 9%,#301d38,transparent 63%);min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px max(4vw,16px);border-bottom:1px solid #ffffff1b}
+header a{color:inherit;text-decoration:none;font-weight:760;display:flex;align-items:center;gap:10px}
+header img{width:37px;border-radius:50%}
+main{max-width:1500px;margin:auto;padding:clamp(16px,4vw,52px)}
+.event p:first-child{color:#d6a6fd;font-size:.72rem;font-weight:760;letter-spacing:.15em}
+h1{font-size:clamp(2rem,5.2vw,4.7rem);line-height:1.02;letter-spacing:-.066em;margin:.14em 0}
+h1 em{color:#bd9bea;font-weight:450}
+p{color:#c6b8ce}
+.layout{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(300px,1fr);gap:16px;margin-top:26px}
+.arena,.order,dialog{background:#191221;border:1px solid #44344f;border-radius:20px;padding:16px}
+.top,.summary{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h2{font-size:1.05rem;margin:0}
+button{font:inherit;color:inherit;background:#2a2035;border:1px solid #58436b;border-radius:9px;padding:8px 11px;cursor:pointer}
+button:hover:not(:disabled){background:#49345f}
+button:focus-visible{outline:2px solid #eed7ff;outline-offset:3px}
+button:disabled{opacity:.44;cursor:default}
+canvas{display:block;width:100%;height:clamp(250px,42vw,500px);margin:10px 0;border-radius:12px;cursor:crosshair;background:radial-gradient(ellipse at center,#383047,#110e1b 75%)}
+.sections{display:flex;flex-wrap:wrap;gap:6px}
+.sections button{flex:1;font-size:.75rem;white-space:nowrap}
+button[aria-pressed=true],button.primary{background:#ad87ef;color:#170d2a;border-color:#ccabff;font-weight:750}
+button.primary:hover:not(:disabled){background:#c6a7ff}
+.view-label,.note,#section-label,#legend{font-size:.8rem}
+.seats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:15px 0}
+.seats button{padding:9px 2px;font-size:.76rem}
+.summary{border-top:1px solid #44344f;margin:18px 0 12px;padding-top:13px}
+.primary{width:100%}
+dialog{width:min(440px,calc(100% - 30px));color:inherit;padding:22px}
+dialog::backdrop{background:#07040bbd;backdrop-filter:blur(4px)}
+.close{float:right}
+dialog h2{padding:8px 32px 8px 0}
+.ticket{padding:12px;margin:10px 0;border:1px dashed #a57cca;border-radius:10px}
+@media(max-width:780px){.layout{grid-template-columns:1fr}.arena,.order{padding:12px}.event p{font-size:.83rem}.top button{font-size:.72rem}}
