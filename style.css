@@ -34,3 +34,5 @@ dialog::backdrop{background:#07040bbd;backdrop-filter:blur(4px)}
 dialog h2{padding:8px 32px 8px 0}
 .ticket{padding:12px;margin:10px 0;border:1px dashed #a57cca;border-radius:10px}
 @media(max-width:780px){.layout{grid-template-columns:1fr}.arena,.order{padding:12px}.event p{font-size:.83rem}.top button{font-size:.72rem}}
+
+canvas{touch-action:pan-y}

@@ -10,7 +10,7 @@ const modalBody = document.querySelector('#modal-body');
 const seats = document.querySelector('#seats');
 const checkout = document.querySelector('#checkout');
 let section = null;
-let camera = {x:0,y:0,zoom:1,tilt:1,angle:0};
+let camera = {x:0,y:0,zoom:1,tilt:1,angle:0,seat:0};
 let animation;
 let hits = [];
 let orders = [];
@@ -39,16 +39,58 @@ function draw() {
     y -= camera.y;
     return [w/2 + (x*cos-y*sin)*scale, h/2 + ((x*sin+y*cos)*camera.tilt-z*(1-camera.tilt))*scale];
   }
+  const eye = [camera.x, camera.y];
+  const forward = [Math.sin(camera.angle), Math.cos(camera.angle)];
+  const right = [forward[1], -forward[0]];
+  const eyeHeight = 14;
+  function view([x,y,z = 0]) {
+    const dx = x - eye[0], dy = y - eye[1];
+    return [dx*right[0]+dy*right[1], z-eyeHeight, dx*forward[0]+dy*forward[1]];
+  }
+  function clipNear(vertices) {
+    return vertices.flatMap((vertex,i) => {
+      const previous = vertices[(i+vertices.length-1)%vertices.length];
+      const currentInside = vertex[2] >= 3;
+      const previousInside = previous[2] >= 3;
+      const result = [];
+      if (currentInside !== previousInside) {
+        const t = (3-previous[2])/(vertex[2]-previous[2]);
+        result.push(previous.map((value,j)=>value+(vertex[j]-value)*t));
+      }
+      if (currentInside) result.push(vertex);
+      return result;
+    });
+  }
+  const immersive = camera.seat > .01;
+  const focal = Math.min(w*.79,h*1.28);
   function polygon(vertices, fill, stroke, lineWidth = 1) {
+    let points = vertices.map(project);
+    if (immersive) {
+      const viewed = vertices.map(view);
+      const clipped = clipNear(viewed);
+      if (clipped.length < 2) return;
+      const depthPoints = clipped.map(([x,y,z]) => [w/2+x*focal/z,h*.42-y*focal/z]);
+      points = clipped.length === vertices.length && viewed.every(v=>v[2]>=3)
+        ? depthPoints.map(([x,y],i)=>[points[i][0]+(x-points[i][0])*camera.seat,points[i][1]+(y-points[i][1])*camera.seat])
+        : depthPoints;
+    }
     ctx.beginPath();
-    vertices.map(project).forEach(([x,y], index) => index ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    points.forEach(([x,y], index) => index ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
     ctx.closePath();
     if (fill) { ctx.fillStyle=fill; ctx.fill(); }
     if (stroke) { ctx.strokeStyle=stroke; ctx.lineWidth=lineWidth; ctx.stroke(); }
   }
   const rect = (x,y,width,height) => [[x,y],[x+width,y],[x+width,y+height],[x,y+height]];
   const ring = (radius, height) => Array.from({length:72},(_,i)=>point(i/72*Math.PI*2,radius,height));
-  polygon(ring(142,0),'#0b0810','#574160',2);
+  if (immersive) {
+    const sky = ctx.createLinearGradient(0,0,0,h*.5);
+    sky.addColorStop(0,'#332d4a');
+    sky.addColorStop(1,'#e2bed3');
+    ctx.fillStyle=sky;
+    ctx.globalAlpha=camera.seat;
+    ctx.fillRect(0,0,w,h);
+    ctx.globalAlpha=1;
+  } else polygon(ring(142,0),'#0b0810','#574160',2);
   for(let i=0;i<12;i++) polygon(rect(-108+i*18,-67,18,134),i%2?'#2a7339':'#368548');
   for(const [x,y,w,h] of [[-106,-65,212,130],[-106,-32,36,64],[70,-32,36,64],[-106,-13,13,26],[93,-13,13,26]]) polygon(rect(x,y,w,h),null,'#bae1a9');
   polygon([[0,-65],[0,65]],null,'#bae1a9');
@@ -64,12 +106,32 @@ function draw() {
         const b=a+(end-start)/12*.93;
         const z=row*2.1;
         const points=[point(a,r,z),point(b,r,z),point(b,r+4.7,z+1.5),point(a,r+4.7,z+1.5)];
-        const depth=project(point((a+b)/2,r+2.35,z))[1];
+        const center=point((a+b)/2,r+2.35,z);
+        const depth=immersive?-view(center)[2]:project(center)[1];
         tiles.push({points,depth,i,row});
+        if (immersive) {
+          const upper = r+48;
+          tiles.push({points:[point(a,upper,z+18),point(b,upper,z+18),point(b,upper+4.7,z+20),point(a,upper+4.7,z+20)],depth:-view(point((a+b)/2,upper,z+19))[2],i,row});
+          if (row===0) tiles.push({points:[point(a,upper-4,17),point(b,upper-4,17),point(b,upper-4,21),point(a,upper-4,21)],depth:-view(point((a+b)/2,upper-4,19))[2],i:-1,row:0});
+        }
       }
     }
   }
-  tiles.sort((a,b)=>a.depth-b.depth).forEach(({points,i,row})=>polygon(points,i===section?(row%2?'#be8afa':'#7956b0'):(row%2?'#882b47':'#64243f'),'#ac647e55',.5));
+  tiles.sort((a,b)=>a.depth-b.depth).forEach(({points,i,row})=>polygon(points,i===-1?'#edc1a8':i===section?(row%2?'#be8afa':'#7956b0'):(row%2?'#882b47':'#64243f'),'#ac647e55',.5));
+  if (immersive) {
+    const roof = Array.from({length:72},(_,i)=>i*Math.PI/36);
+    for(const a of roof){
+      const b=a+Math.PI/36;
+      polygon([point(a,150,50),point(b,150,50),point(b,187,45),point(a,187,45)],'#251e2b','#594956');
+    }
+    const [a,b]=sectionRanges[section??0];
+    for(let i=0;i<11;i++){
+      const angle=a+(b-a)*(i+.5)/11;
+      const span=(b-a)*.032;
+      polygon([point(angle-span,110,8),point(angle+span,110,8),point(angle+span,114,8),point(angle-span,114,8)],'#c88b58','#e3ad7a');
+      polygon([point(angle-span,114,8),point(angle+span,114,8),point(angle+span,115,13),point(angle-span,115,13)],'#a96546','#efb584');
+    }
+  }
   for(const {start,end,i} of wedges){
     const [x,y]=project(point((start+end)/2,117,11));
     if(camera.zoom<1.24){
@@ -80,17 +142,18 @@ function draw() {
   }
 }
 
-function fly(target) {
+function fly(target, duration = 720, done) {
   cancelAnimationFrame(animation);
   const from={...camera};
   const start=performance.now();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function frame(now){
-    const progress=reduced?1:Math.min(1,(now-start)/720);
+    const progress=reduced?1:Math.min(1,(now-start)/duration);
     const ease=1-(1-progress)**3;
     for(const key of Object.keys(target)) camera[key]=from[key]+(target[key]-from[key])*ease;
     draw();
     if(progress<1) animation=requestAnimationFrame(frame);
+    else done?.();
   }
   animation=requestAnimationFrame(frame);
 }
@@ -107,14 +170,20 @@ function choose(index) {
   section=index;
   sectionButtons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
   if(index===null){
-    fly({x:0,y:0,zoom:1,tilt:1,angle:0});
+    fly({x:0,y:0,zoom:1,tilt:1,angle:0,seat:0});
     document.querySelector('#view-label').textContent='Overhead view · Select a section to fly in';
   } else {
     const [a,b]=sectionRanges[index];
     const angle=(a+b)/2;
     const [x,y]=point(angle,66);
-    fly({x,y,zoom:1.75,tilt:.57,angle:Math.atan2(Math.cos(angle),Math.sin(angle))});
-    document.querySelector('#view-label').textContent=bands[index]+' · Close-up view toward the pitch';
+    const [eyeX,eyeY]=point(angle,119);
+    const direction=Math.atan2(-eyeX,-eyeY);
+    document.querySelector('#view-label').textContent=bands[index]+' · Flying into the stand';
+    fly({x,y,zoom:1.65,tilt:.55,angle:direction,seat:0},850,()=>{
+      fly({x:eyeX,y:eyeY,zoom:1.65,tilt:.55,angle:direction,seat:1},950,()=>{
+        document.querySelector('#view-label').textContent=bands[index]+' · Seat view · Drag to look around';
+      });
+    });
   }
   renderSeats();
 }
@@ -195,5 +264,17 @@ canvas.addEventListener('click',event=>{
   const hit=hits.find(({x,y})=>Math.hypot(event.clientX-bounds.left-x,event.clientY-bounds.top-y)<20);
   if(hit) choose(hit.i);
 });
+let drag;
+canvas.addEventListener('pointerdown',event=>{
+  if(camera.seat<.99) return;
+  drag={x:event.clientX,angle:camera.angle};
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove',event=>{
+  if(!drag) return;
+  camera.angle=drag.angle-(event.clientX-drag.x)*.007;
+  draw();
+});
+canvas.addEventListener('lostpointercapture',()=>{drag=null;});
 new ResizeObserver(draw).observe(canvas);
 choose(null);
